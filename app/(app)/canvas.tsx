@@ -57,12 +57,19 @@ export default function CanvasScreen() {
     if (strokes.length === 0) return;
 
     void (async () => {
-      const snapshotBase64 = canvasRef.current?.captureSnapshot() ?? null;
-      await saveCurrentCanvas(strokes, snapshotBase64);
-      if (hapticsEnabled) {
-        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      try {
+        const snapshotBase64 = canvasRef.current?.captureSnapshot() ?? null;
+        await saveCurrentCanvas(strokes, snapshotBase64);
+        if (hapticsEnabled) {
+          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        }
+        Alert.alert('Saved', 'Your drawing was added to the gallery.');
+      } catch (err) {
+        Alert.alert(
+          'Unable to save',
+          err instanceof Error ? err.message : 'Please try again.',
+        );
       }
-      Alert.alert('Saved', 'Your drawing was added to the gallery.');
     })();
   }, [hapticsEnabled, saveCurrentCanvas, strokes]);
 

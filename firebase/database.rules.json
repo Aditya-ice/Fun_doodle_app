@@ -2,14 +2,14 @@
   "rules": {
     "couples": {
       "$coupleId": {
-        ".read": "auth != null && (data.child('userA').val() === auth.uid || data.child('userB').val() === auth.uid)",
-        ".write": "auth != null && ((newData.child('userA').val() === auth.uid || newData.child('userB').val() === auth.uid) || (data.exists() && (data.child('userA').val() === auth.uid || data.child('userB').val() === auth.uid)))"
+        ".read": "auth != null && data.child('status').val() === 'active' && (data.child('userA').val() === auth.uid || data.child('userB').val() === auth.uid)",
+        ".write": false
       }
     },
     "rooms": {
       "$coupleId": {
-        ".read": "auth != null && (root.child('couples').child($coupleId).child('userA').val() === auth.uid || root.child('couples').child($coupleId).child('userB').val() === auth.uid)",
-        ".write": "auth != null && (root.child('couples').child($coupleId).child('userA').val() === auth.uid || root.child('couples').child($coupleId).child('userB').val() === auth.uid)"
+        ".read": "auth != null && root.child('couples').child($coupleId).child('status').val() === 'active' && (root.child('couples').child($coupleId).child('userA').val() === auth.uid || root.child('couples').child($coupleId).child('userB').val() === auth.uid)",
+        ".write": "auth != null && root.child('couples').child($coupleId).child('status').val() === 'active' && (root.child('couples').child($coupleId).child('userA').val() === auth.uid || root.child('couples').child($coupleId).child('userB').val() === auth.uid)"
       }
     }
   }

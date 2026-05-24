@@ -9,7 +9,9 @@ import { Button } from '@/components/shared/Button';
 import { GradientBackground } from '@/components/shared/GradientBackground';
 import { Header } from '@/components/shared/Header';
 import { colors, spacing, typography } from '@/constants/theme';
-import { redeemInviteCode } from '@/services/pairing';
+import * as Haptics from 'expo-haptics';
+import { formatInviteTtlLabel, PairingError, redeemInviteCode } from '@/services/pairing';
+import { getUserProfile } from '@/services/users';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 
@@ -26,10 +28,8 @@ export default function PairScreen() {
 
   useEffect(() => {
     if (!user?.coupleId) return;
-
-    setPartnerName('Maya');
     router.replace('/(app)/canvas');
-  }, [setPartnerName, user?.coupleId]);
+  }, [user?.coupleId]);
 
   const completePairing = async (code: string) => {
     if (!user) return;
@@ -44,11 +44,18 @@ export default function PairScreen() {
         return;
       }
 
-      setUser({ ...user, coupleId: couple.id, partnerId: couple.userA === user.uid ? couple.userB : couple.userA });
-      setPartnerName('Maya');
+      const partnerId = couple.userA === user.uid ? couple.userB : couple.userA;
+      setUser({ ...user, coupleId: couple.id, partnerId });
+
+      const partnerProfile = await getUserProfile(partnerId);
+      if (partnerProfile) {
+        setPartnerName(partnerProfile.displayName);
+      }
+
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace('/(app)/canvas');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to connect');
+      setError(err instanceof PairingError ? err.message : err instanceof Error ? err.message : 'Unable to connect');
     } finally {
       setLoading(false);
     }
@@ -97,7 +104,7 @@ export default function PairScreen() {
             <>
               <Header
                 title={'Share this with\nyour partner'}
-                subtitle="The code expires in 15 minutes."
+                subtitle={`The code expires in ${formatInviteTtlLabel()}.`}
                 onBack={() => setMode('welcome')}
               />
               <InviteCodeGenerator onSwitchToEntry={() => setMode('enter')} />

@@ -12,6 +12,7 @@ web-build/
 .env.local
 npm-debug.*
 package-lock.json
+!functions/package-lock.json
 yarn-debug.*
 yarn-error.*
 .DS_Store

@@ -2,19 +2,78 @@ import {
   doc,
   setDoc,
   getDoc,
-  updateDoc,
   serverTimestamp,
   Timestamp,
 } from 'firebase/firestore';
-import { ref, set } from 'firebase/database';
-import { db, isFirebaseConfigured, rtdb } from '@/services/firebase';
+import { httpsCallable } from 'firebase/functions';
 import { config } from '@/constants/config';
+import { db, functions, isFirebaseConfigured } from '@/services/firebase';
 import { generateInviteCode } from '@/utils/colors';
 import type { Couple, InviteCode } from '@/types/user';
+
+export type PairingErrorCode =
+  | 'invalid'
+  | 'expired'
+  | 'used'
+  | 'already-paired'
+  | 'self-redeem'
+  | 'unknown';
+
+export class PairingError extends Error {
+  constructor(
+    message: string,
+    readonly code: PairingErrorCode = 'unknown',
+  ) {
+    super(message);
+    this.name = 'PairingError';
+  }
+}
+
+function mapFunctionsError(code: string | undefined, message: string): PairingError {
+  switch (code) {
+    case 'functions/not-found':
+    case 'functions/deadline-exceeded':
+      return new PairingError(message, 'expired');
+    case 'functions/already-exists':
+    case 'functions/failed-precondition':
+    case 'functions/aborted':
+      if (message.toLowerCase().includes('expired')) {
+        return new PairingError(message, 'expired');
+      }
+      if (message.toLowerCase().includes('used')) {
+        return new PairingError(message, 'used');
+      }
+      if (message.toLowerCase().includes('already paired')) {
+        return new PairingError(message, 'already-paired');
+      }
+      return new PairingError(message, 'unknown');
+    case 'functions/invalid-argument':
+      if (message.toLowerCase().includes('own invite')) {
+        return new PairingError(message, 'self-redeem');
+      }
+      return new PairingError(message, 'invalid');
+    default:
+      return new PairingError(message, 'unknown');
+  }
+}
+
+export function formatInviteTtlLabel(): string {
+  const minutes = config.inviteCodeTtlMinutes;
+  if (minutes >= 60 && minutes % 60 === 0) {
+    const hours = minutes / 60;
+    return hours === 1 ? '1 hour' : `${hours} hours`;
+  }
+  return `${minutes} minutes`;
+}
 
 export async function createInviteCode(userId: string): Promise<string> {
   if (!isFirebaseConfigured || !db) {
     return generateInviteCode(config.inviteCodeLength);
+  }
+
+  const userSnap = await getDoc(doc(db, 'users', userId));
+  if (userSnap.exists() && userSnap.data()?.coupleId) {
+    throw new PairingError('You are already paired. Unpair before creating a new invite.', 'already-paired');
   }
 
   const code = generateInviteCode(config.inviteCodeLength);
@@ -50,49 +109,62 @@ export async function redeemInviteCode(code: string, userId: string): Promise<Co
     };
   }
 
-  const inviteRef = doc(db, 'inviteCodes', code.toUpperCase());
-  const inviteSnap = await getDoc(inviteRef);
-
-  if (!inviteSnap.exists()) return null;
-
-  const invite = inviteSnap.data() as InviteCode;
-  if (invite.used) return null;
-
-  const coupleId = `couple_${Date.now()}`;
-  const couple: Couple = {
-    id: coupleId,
-    userA: invite.createdBy,
-    userB: userId,
-    pairedAt: null,
-    activeCanvasId: `canvas_${Date.now()}`,
-    status: 'active',
-  };
-
-  await setDoc(doc(db, 'couples', coupleId), {
-    ...couple,
-    pairedAt: serverTimestamp(),
-  });
-
-  await updateDoc(inviteRef, { used: true });
-  await updateDoc(doc(db, 'users', invite.createdBy), {
-    partnerId: userId,
-    coupleId,
-  });
-  await updateDoc(doc(db, 'users', userId), {
-    partnerId: invite.createdBy,
-    coupleId,
-  });
-
-  if (rtdb) {
-    await set(ref(rtdb, `couples/${coupleId}`), {
-      userA: couple.userA,
-      userB: couple.userB,
-      activeCanvasId: couple.activeCanvasId,
-      status: couple.status,
-    });
+  const normalized = code.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  if (normalized.length !== config.inviteCodeLength) {
+    throw new PairingError('Enter a valid 6-character invite code.', 'invalid');
   }
 
-  return couple;
+  if (!functions) {
+    throw new PairingError(
+      'Pairing is unavailable. Deploy Cloud Functions (redeemInviteCode) and try again.',
+      'unknown',
+    );
+  }
+
+  try {
+    const redeem = httpsCallable<
+      { code: string },
+      { coupleId: string; partnerId: string; activeCanvasId: string }
+    >(functions, 'redeemInviteCode');
+
+    const result = await redeem({ code: normalized });
+    const { coupleId, partnerId, activeCanvasId } = result.data;
+
+    return {
+      id: coupleId,
+      userA: partnerId,
+      userB: userId,
+      pairedAt: null,
+      activeCanvasId,
+      status: 'active',
+    };
+  } catch (err: unknown) {
+    const firebaseError = err as { code?: string; message?: string };
+    const message = firebaseError.message ?? 'Unable to connect with your partner.';
+    throw mapFunctionsError(firebaseError.code, message);
+  }
+}
+
+export async function unpairCouple(coupleId: string): Promise<void> {
+  if (!isFirebaseConfigured || coupleId.startsWith('demo-')) return;
+
+  if (!functions) {
+    throw new PairingError(
+      'Unpair is unavailable. Deploy Cloud Functions (unpairCouple) and try again.',
+      'unknown',
+    );
+  }
+
+  try {
+    const unpair = httpsCallable<{ coupleId: string }, { success: true }>(
+      functions,
+      'unpairCouple',
+    );
+    await unpair({ coupleId });
+  } catch (err: unknown) {
+    const firebaseError = err as { message?: string };
+    throw new PairingError(firebaseError.message ?? 'Unable to unpair.', 'unknown');
+  }
 }
 
 export async function getCouple(coupleId: string): Promise<Couple | null> {

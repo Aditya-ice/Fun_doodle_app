@@ -1,8 +1,11 @@
 import { Tabs } from 'expo-router';
 import { Image, PenTool, Settings } from 'lucide-react-native';
 import { colors } from '@/constants/theme';
+import { usePartner } from '@/hooks/usePartner';
 
 export default function AppLayout() {
+  usePartner();
+
   return (
     <Tabs
       screenOptions={{

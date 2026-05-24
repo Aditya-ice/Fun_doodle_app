@@ -18,7 +18,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   hapticsEnabled: true,
   notificationsEnabled: true,
   privateGallery: false,
-  partnerName: 'Maya',
+  partnerName: 'Partner',
   setDarkMode: (darkMode) => set({ darkMode }),
   setHapticsEnabled: (hapticsEnabled) => set({ hapticsEnabled }),
   setNotificationsEnabled: (notificationsEnabled) => set({ notificationsEnabled }),

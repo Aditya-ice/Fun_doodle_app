@@ -1,10 +1,16 @@
+import { router } from 'expo-router';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Bell, Download, Heart, User } from 'lucide-react-native';
 import { Avatar } from '@/components/shared/Avatar';
 import { GradientBackground } from '@/components/shared/GradientBackground';
 import { colors, radii, shadows, spacing, typography } from '@/constants/theme';
+import { useCoupleStats } from '@/hooks/useCoupleStats';
+import { usePartner } from '@/hooks/usePartner';
+import { unpairCouple } from '@/services/pairing';
+import { signOut } from '@/services/auth';
 import { useAuthStore } from '@/stores/authStore';
+import { useDrawingStore } from '@/stores/drawingStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 
 function SettingsRow({
@@ -50,7 +56,11 @@ function SettingsRow({
 
 export default function SettingsScreen() {
   const user = useAuthStore((state) => state.user);
-  const partnerName = useSettingsStore((state) => state.partnerName);
+  const signOutStore = useAuthStore((state) => state.signOut);
+  const partnerName = usePartner();
+  const coupleId = user?.coupleId ?? null;
+  const { drawingCount, daysPaired, pairedSinceLabel } = useCoupleStats(coupleId);
+  const clearCanvas = useDrawingStore((state) => state.clearCanvas);
   const darkMode = useSettingsStore((state) => state.darkMode);
   const hapticsEnabled = useSettingsStore((state) => state.hapticsEnabled);
   const notificationsEnabled = useSettingsStore((state) => state.notificationsEnabled);
@@ -63,6 +73,38 @@ export default function SettingsScreen() {
   const displayName = user?.displayName ?? 'Jordan';
   const showComingSoon = (feature: string) => {
     Alert.alert(feature, 'This setting is coming in the next polish pass.');
+  };
+
+  const handleUnpair = () => {
+    if (!coupleId) return;
+
+    Alert.alert(
+      `Unpair from ${partnerName}?`,
+      'Your shared canvas will be cleared on this device. You can pair again with a new invite code.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Unpair',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              try {
+                await unpairCouple(coupleId);
+                clearCanvas();
+                signOutStore();
+                await signOut();
+                router.replace('/(auth)/login');
+              } catch (err) {
+                Alert.alert(
+                  'Unable to unpair',
+                  err instanceof Error ? err.message : 'Please try again.',
+                );
+              }
+            })();
+          },
+        },
+      ],
+    );
   };
 
   return (
@@ -81,19 +123,19 @@ export default function SettingsScreen() {
             <Text style={styles.coupleName}>
               {displayName} & {partnerName}
             </Text>
-            <Text style={styles.pairedSince}>Paired since May 2026</Text>
+            <Text style={styles.pairedSince}>{pairedSinceLabel}</Text>
 
             <View style={styles.statsRow}>
               <View style={styles.stat}>
-                <Text style={styles.statNumber}>12</Text>
+                <Text style={styles.statNumber}>{drawingCount}</Text>
                 <Text style={styles.statLabel}>drawings</Text>
               </View>
               <View style={styles.stat}>
-                <Text style={styles.statNumber}>8</Text>
+                <Text style={styles.statNumber}>—</Text>
                 <Text style={styles.statLabel}>hours together</Text>
               </View>
               <View style={styles.stat}>
-                <Text style={styles.statNumber}>42</Text>
+                <Text style={styles.statNumber}>{daysPaired}</Text>
                 <Text style={styles.statLabel}>days paired</Text>
               </View>
             </View>
@@ -165,12 +207,7 @@ export default function SettingsScreen() {
           </View>
 
           <View style={styles.sectionCard}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() =>
-                Alert.alert('Unpair from partner?', 'Unpairing will be implemented after pairing is fully stable.')
-              }
-            >
+            <Pressable accessibilityRole="button" onPress={handleUnpair}>
               <Text style={styles.danger}>Unpair from {partnerName}</Text>
             </Pressable>
           </View>

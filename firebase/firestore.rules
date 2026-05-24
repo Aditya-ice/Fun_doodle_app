@@ -3,42 +3,49 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function isCouplePartner(coupleId) {
       let couple = get(/databases/$(database)/documents/couples/$(coupleId)).data;
-      return request.auth.uid == couple.userA || request.auth.uid == couple.userB;
+      return request.auth != null
+        && couple.status == "active"
+        && (request.auth.uid == couple.userA || request.auth.uid == couple.userB);
     }
 
-    function isPairingPartnerUpdate(uid) {
+    function sharesCoupleWith(uid) {
+      let me = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let them = get(/databases/$(database)/documents/users/$(uid)).data;
       return request.auth != null
-        && request.auth.uid != uid
-        && resource.data.partnerId == null
-        && resource.data.coupleId == null
-        && request.resource.data.diff(resource.data).changedKeys().hasOnly(['partnerId', 'coupleId'])
-        && request.resource.data.partnerId == request.auth.uid
-        && request.resource.data.coupleId is string;
+        && me.coupleId != null
+        && me.coupleId == them.coupleId
+        && isCouplePartner(me.coupleId);
     }
 
     match /users/{uid} {
-      allow read, create, update, delete: if request.auth.uid == uid;
-      allow update: if isPairingPartnerUpdate(uid);
+      allow read: if request.auth != null
+                  && (request.auth.uid == uid || sharesCoupleWith(uid));
+      allow create, update, delete: if request.auth.uid == uid;
     }
 
     match /couples/{coupleId} {
-      allow read: if request.auth.uid == resource.data.userA
-                  || request.auth.uid == resource.data.userB;
+      allow read: if isCouplePartner(coupleId);
       allow create: if request.auth != null
                     && (request.auth.uid == request.resource.data.userA
-                        || request.auth.uid == request.resource.data.userB);
-      allow update: if request.auth.uid == resource.data.userA
-                    || request.auth.uid == resource.data.userB;
+                        || request.auth.uid == request.resource.data.userB)
+                    && request.resource.data.status == "active";
+      allow update: if isCouplePartner(coupleId);
     }
 
     match /canvases/{canvasId} {
-      allow read, write: if isCouplePartner(resource.data.coupleId);
+      allow read: if isCouplePartner(resource.data.coupleId);
+      allow create: if isCouplePartner(request.resource.data.coupleId);
+      allow update: if isCouplePartner(resource.data.coupleId);
+      allow delete: if isCouplePartner(resource.data.coupleId);
     }
 
     match /inviteCodes/{code} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null && request.resource.data.createdBy == request.auth.uid;
-      allow update: if request.auth != null;
+      allow create: if request.auth != null
+                    && request.resource.data.createdBy == request.auth.uid
+                    && request.resource.data.used == false;
+      allow update: if false;
+      allow delete: if false;
     }
   }
 }

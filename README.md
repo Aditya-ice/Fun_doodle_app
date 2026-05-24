@@ -32,11 +32,19 @@ If you have not configured Firebase yet, the app runs in **demo mode**:
 cp .env.example .env
 ```
 
-5. Deploy security rules from the `firebase/` folder
+5. Deploy security rules and Cloud Functions:
+
+```bash
+firebase deploy --only firestore:rules,database,storage
+cd functions && npm install && npm run build && cd ..
+firebase deploy --only functions
+```
 
 The app stays in demo mode until every `EXPO_PUBLIC_FIREBASE_*` value is present.
 
-For production pairing, move invite-code redemption into a Firebase Cloud Function. The client-side service is enough for local MVP testing, but a trusted backend should validate the code, create the couple, and update both user documents atomically.
+**Pairing** uses the `redeemInviteCode` Cloud Function when Firebase is configured (atomic couple + user updates). A client-side fallback remains for local testing without deployed functions.
+
+**Unpair** uses the `unpairCouple` Cloud Function and clears the shared RTDB room strokes.
 
 ## Checks
 
@@ -51,7 +59,7 @@ See `CLAUDE.md` for architecture, data model, and build phases.
 
 ## Design
 
-Visual specs live in `DESIGN (1).md`. HTML mockups are in `Ours Front-End.html`.
+Visual specs live in `DESIGN.md`. HTML mockups are in `Ours Front-End.html`.
 
 ## Build
 

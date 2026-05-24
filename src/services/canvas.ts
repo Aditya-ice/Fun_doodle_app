@@ -90,9 +90,12 @@ export async function saveCanvasToGallery(input: SaveCanvasInput): Promise<Galle
       title,
       savedBy: input.userId,
       author,
+      status: 'saved',
     });
 
-    snapshotBase64 = null;
+    if (snapshotUrl) {
+      snapshotBase64 = null;
+    }
   }
 
   const item = toGalleryItem({
@@ -121,7 +124,11 @@ export async function listGalleryCanvases(coupleId: string): Promise<GalleryItem
   }
 
   const snapshot = await getDocs(
-    query(collection(db, 'canvases'), where('coupleId', '==', coupleId)),
+    query(
+      collection(db, 'canvases'),
+      where('coupleId', '==', coupleId),
+      where('status', '==', 'saved'),
+    ),
   );
 
   const items = snapshot.docs.map((docSnap) => {

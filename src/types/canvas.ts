@@ -8,7 +8,8 @@ export interface Canvas {
   snapshotUrl: string | null;
   strokeCount: number;
   title: string | null;
-  savedBy: string;
+  savedBy: string | null;
+  status: 'active' | 'saved';
 }
 
 export interface GalleryItem {
