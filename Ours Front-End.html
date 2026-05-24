@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Ours — Front-End Mockups</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400&display=swap" rel="stylesheet"/>
+
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #f0eee9; }
+  * { box-sizing: border-box; }
+  body { font-family: 'DM Sans', system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script type="text/babel" src="design-canvas.jsx"></script>
+<script type="text/babel" src="ios-frame.jsx"></script>
+<script type="text/babel" src="tokens.jsx"></script>
+<script type="text/babel" src="primitives.jsx"></script>
+<script type="text/babel" src="screens-pairing.jsx"></script>
+<script type="text/babel" src="screens-canvas.jsx"></script>
+<script type="text/babel" src="screens-gallery-settings.jsx"></script>
+<script type="text/babel" src="screens-widgets.jsx"></script>
+
+<script type="text/babel">
+const PHONE_W = 390;
+const PHONE_H = 844;
+
+// Inlined wrapper helper — must NOT be a React component, because the
+// design-canvas walker matches children by element-type identity (DCArtboard).
+// Returning the JSX node directly keeps the right .type on each child.
+const phone = (children) => (
+  <IOSDevice width={PHONE_W} height={PHONE_H}>{children}</IOSDevice>
+);
+
+function App() {
+  return (
+    <DesignCanvas>
+      <DCSection id="pairing" title="Pairing" subtitle="First-run flow — connecting two phones via a 6-letter code.">
+        <DCArtboard id="welcome" label="01 · Welcome" width={PHONE_W} height={PHONE_H}>
+          {phone(<PairingWelcomeScreen/>)}
+        </DCArtboard>
+        <DCArtboard id="invite" label="02 · Your invite code" width={PHONE_W} height={PHONE_H}>
+          {phone(<PairingInviteScreen/>)}
+        </DCArtboard>
+        <DCArtboard id="enter" label="03 · Enter partner's code" width={PHONE_W} height={PHONE_H}>
+          {phone(<PairingEnterCodeScreen/>)}
+        </DCArtboard>
+      </DCSection>
+
+      <DCSection id="canvas" title="Canvas" subtitle="The main screen — shared drawing surface with live partner presence.">
+        <DCArtboard id="canvas-empty" label="01 · Empty" width={PHONE_W} height={PHONE_H}>
+          {phone(<CanvasScreen empty partnerState="online"/>)}
+        </DCArtboard>
+        <DCArtboard id="canvas-drawing" label="02 · Partner drawing" width={PHONE_W} height={PHONE_H}>
+          {phone(<CanvasScreen partnerState="drawing"/>)}
+        </DCArtboard>
+        <DCArtboard id="canvas-offline" label="03 · Partner offline" width={PHONE_W} height={PHONE_H}>
+          {phone(<CanvasScreen partnerState="offline"/>)}
+        </DCArtboard>
+      </DCSection>
+
+      <DCSection id="gallery" title="Gallery" subtitle="Saved drawings — every piece you've made together.">
+        <DCArtboard id="gallery" label="01 · Grid" width={PHONE_W} height={PHONE_H}>
+          {phone(<GalleryScreen/>)}
+        </DCArtboard>
+      </DCSection>
+
+      <DCSection id="settings" title="Settings" subtitle="Profile, pairing info, preferences.">
+        <DCArtboard id="settings" label="01 · Default" width={PHONE_W} height={PHONE_H}>
+          {phone(<SettingsScreen/>)}
+        </DCArtboard>
+      </DCSection>
+
+      <DCSection id="widgets-home" title="Home-screen widgets" subtitle="Glance at your partner without opening the app.">
+        <DCArtboard id="small-status" label="Small · status" width={186} height={186}>
+          <div style={{padding: 8}}><WidgetSmallStatus state="drawing"/></div>
+        </DCArtboard>
+        <DCArtboard id="small-status-online" label="Small · online" width={186} height={186}>
+          <div style={{padding: 8}}><WidgetSmallStatus state="online"/></div>
+        </DCArtboard>
+        <DCArtboard id="small-status-offline" label="Small · offline" width={186} height={186}>
+          <div style={{padding: 8}}><WidgetSmallStatus state="offline"/></div>
+        </DCArtboard>
+        <DCArtboard id="small-latest" label="Small · latest drawing" width={186} height={186}>
+          <div style={{padding: 8}}><WidgetSmallLatest/></div>
+        </DCArtboard>
+        <DCArtboard id="medium" label="Medium · 4×2" width={380} height={186}>
+          <div style={{padding: 8}}><WidgetMedium/></div>
+        </DCArtboard>
+        <DCArtboard id="large" label="Large · 4×4" width={380} height={398}>
+          <div style={{padding: 8}}><WidgetLarge/></div>
+        </DCArtboard>
+      </DCSection>
+
+      <DCSection id="widgets-stage" title="In context" subtitle="On a real home + lock screen.">
+        <DCArtboard id="home-stage" label="Home screen" width={410} height={500}>
+          <div style={{display:'flex',flexDirection:'column',gap:12,padding:0}}>
+            <HomeScreenStage height={220}>
+              <div style={{display:'flex',gap:16,alignItems:'center'}}>
+                <WidgetSmallStatus state="drawing"/>
+                <WidgetSmallLatest/>
+              </div>
+            </HomeScreenStage>
+            <HomeScreenStage height={220}>
+              <WidgetMedium/>
+            </HomeScreenStage>
+          </div>
+        </DCArtboard>
+        <DCArtboard id="home-stage-large" label="Home · large" width={410} height={420}>
+          <HomeScreenStage height={420}>
+            <WidgetLarge/>
+          </HomeScreenStage>
+        </DCArtboard>
+        <DCArtboard id="lock-stage" label="Lock screen" width={410} height={300}>
+          <LockScreenStage>
+            <WidgetLockCircle state="drawing"/>
+            <WidgetLockRect state="drawing"/>
+          </LockScreenStage>
+        </DCArtboard>
+      </DCSection>
+    </DesignCanvas>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
